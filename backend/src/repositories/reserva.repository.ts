@@ -84,7 +84,7 @@ export async function confirmarReservaEnBase(
 ): Promise<Reserva | null> {
   const { rows } = await db.query(
     `UPDATE reserva SET estado = $2, tarifa_estimada = $3, modificada_en = now()
-     WHERE id = $1 AND estado = $4
+      WHERE id = $1 AND estado = $4
      RETURNING *`,
     [id, CODIGO_ESTADO.CONFIRMADA, tarifaEstimada, CODIGO_ESTADO.PENDIENTE],
   );
@@ -110,6 +110,35 @@ export async function listarReservasPorCliente(
     'SELECT * FROM reserva WHERE cliente_id = $1 ORDER BY fecha_hora',
     [clienteId],
   );
+  return rows.map(filaAReserva);
+}
+
+/**
+ * Busca reservas CONFIRMADAS cuya fecha de viaje
+ * esté dentro de los próximos minutos indicados.
+ */
+export async function listarReservasConfirmadasParaActivar(
+  db: Ejecutor,
+  anticipacionMinutos: number,
+  ahora: Date = new Date(),
+): Promise<Reserva[]> {
+  const fechaLimite = new Date(
+    ahora.getTime() + anticipacionMinutos * 60_000,
+  );
+
+  const { rows } = await db.query(
+    `SELECT * FROM reserva
+    WHERE estado = $1
+      AND fecha_hora >= $2
+      AND fecha_hora <= $3
+    ORDER BY fecha_hora`,
+    [
+      CODIGO_ESTADO.CONFIRMADA,
+      ahora,
+      fechaLimite,
+    ],
+  );
+
   return rows.map(filaAReserva);
 }
 
