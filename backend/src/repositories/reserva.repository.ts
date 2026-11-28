@@ -223,3 +223,14 @@ export async function marcarReservasVencidas(
     estadoAnterior: ESTADO_DESDE_CODIGO[String(fila.estado_anterior).trim()] ?? fila.estado_anterior,
   }));
 }
+// DESPACHO: pasa a VENCIDA una reserva ACTIVADA, en una sola operación.
+// Devuelve null si la reserva no estaba ACTIVADA (no existe, o ya cambió de estado).
+export async function marcarVencidaSiActivada(db: Ejecutor, id: string): Promise<Reserva | null> {
+  const { rows } = await db.query(
+    `UPDATE reserva SET estado = $1, modificada_en = now()
+     WHERE id = $2 AND estado = $3
+     RETURNING *`,
+    [CODIGO_ESTADO.VENCIDA, id, CODIGO_ESTADO.ACTIVADA],
+  );
+  return rows[0] ? filaAReserva(rows[0]) : null;
+}
