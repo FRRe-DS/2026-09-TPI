@@ -33,7 +33,9 @@ const EVENTO_POR_CAMBIO: Record<string, TipoEventoReserva> = {
   CANCELACION: 'RESERVA_CANCELADA',
   ACTIVACION: 'RESERVA_ACTIVADA',
   VENCIMIENTO: 'RESERVA_VENCIDA',
+  RECORDATORIO: 'RESERVA_RECORDATORIO',
 };
+
 function aCodigo(mapa: Record<string, string>, palabra: string, nombre: string): string {
   const codigo = mapa[palabra.toUpperCase()];
   if (!codigo) throw new Error(`Valor no válido para ${nombre}: ${palabra}`);
@@ -54,7 +56,9 @@ export async function registrarHistorial(
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())`,
     [
       e.reservaId,
-      aCodigo(CODIGO_TIPO_CAMBIO, e.tipoCambio, 'tipo de cambio'),
+      e.tipoCambio.toUpperCase() === 'RECORDATORIO'
+        ? 'R'
+        : aCodigo(CODIGO_TIPO_CAMBIO, e.tipoCambio, 'tipo de cambio'),
       e.campoModificado ?? null,
       e.valorAnterior ?? null,
       e.valorNuevo ?? null,
@@ -99,6 +103,22 @@ export async function registrarHistorial(
       error,
     );
   }
+}
+
+export async function existeRecordatorio(
+  db: Ejecutor,
+  reservaId: string,
+): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1
+      FROM historial_reserva
+      WHERE reserva_id = $1
+      AND tipo_cambio = 'R'
+      LIMIT 1`,
+    [reservaId],
+  );
+
+  return rows.length > 0;
 }
 
 export async function listarHistorial(
