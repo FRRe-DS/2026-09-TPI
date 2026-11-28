@@ -224,3 +224,42 @@ export async function guardarSolicitudDespacho(
   );
   return rows[0] ? filaAReserva(rows[0]) : null;
 }
+// VENCIMIENTO: pasa a VENCIDA las reservas PENDIENTES o CONFIRMADAS cuya fecha y hora ya pasó.
+// Las filas que otro proceso tiene bloqueadas (por ejemplo, una activación en curso) se
+// saltean y se retoman en la próxima corrida. Devuelve también el estado anterior.
+export async function marcarReservasVencidas(
+  db: Ejecutor,
+  limite = 200,
+): Promise<{ reserva: Reserva; estadoAnterior: EstadoReserva }[]> {
+  const { rows } = await db.query(
+    `WITH vencibles AS (
+       SELECT id, estado AS estado_anterior
+       FROM reserva
+       WHERE estado IN ($1, $2) AND fecha_hora < now()
+       ORDER BY fecha_hora
+       LIMIT $4
+       FOR UPDATE SKIP LOCKED
+     )
+     UPDATE reserva r
+     SET estado = $3, modificada_en = now()
+     FROM vencibles v
+     WHERE r.id = v.id
+     RETURNING r.*, v.estado_anterior`,
+    [CODIGO_ESTADO.PENDIENTE, CODIGO_ESTADO.CONFIRMADA, CODIGO_ESTADO.VENCIDA, limite],
+  );
+  return rows.map((fila: any) => ({
+    reserva: filaAReserva(fila),
+    estadoAnterior: ESTADO_DESDE_CODIGO[String(fila.estado_anterior).trim()] ?? fila.estado_anterior,
+  }));
+}
+// DESPACHO: pasa a VENCIDA una reserva ACTIVADA, en una sola operación.
+// Devuelve null si la reserva no estaba ACTIVADA (no existe, o ya cambió de estado).
+export async function marcarVencidaSiActivada(db: Ejecutor, id: string): Promise<Reserva | null> {
+  const { rows } = await db.query(
+    `UPDATE reserva SET estado = $1, modificada_en = now()
+     WHERE id = $2 AND estado = $3
+     RETURNING *`,
+    [CODIGO_ESTADO.VENCIDA, id, CODIGO_ESTADO.ACTIVADA],
+  );
+  return rows[0] ? filaAReserva(rows[0]) : null;
+}
