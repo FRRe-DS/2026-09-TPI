@@ -17,6 +17,7 @@ import { config } from '../src/config/env';
 import { pool } from '../src/db/pool';
 import { publicarEventoReserva } from '../src/eventos/publicador';
 import { ejecutarRecordatorios } from '../src/tareas/recordatorios';
+import { listarHistorial } from '../src/repositories/historial.repository';
 import {
     limpiarBase,
     crearReservaDePrueba,
@@ -47,6 +48,11 @@ it('registra y publica un recordatorio para una reserva próxima', async () => {
     );
 
     expect(rows).toHaveLength(1);
+// Verificamos que el historial traduzca R a RECORDATORIO.
+const historial = await listarHistorial(pool, reserva.id);
+
+expect(historial).toHaveLength(1);
+expect(historial[0].tipoCambio).toBe('RECORDATORIO');
 
     // La publicación ocurre después del COMMIT.
     await vi.waitFor(() => {

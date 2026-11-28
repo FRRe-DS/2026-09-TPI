@@ -101,6 +101,7 @@ it('publica el evento con el formato correcto', async () => {
         persistent: true,
         contentType: 'application/json',
         messageId: evento.eventoId,
+        appId: 'M9',
     }),
     );
 

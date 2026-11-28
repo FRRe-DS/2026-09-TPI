@@ -50,10 +50,10 @@ export async function registrarHistorial(
   // 1. Guardamos el historial como siempre.
   await db.query(
     `INSERT INTO historial_reserva
-       (reserva_id, tipo_cambio, campo_modificado,
+        (reserva_id, tipo_cambio, campo_modificado,
         valor_anterior, valor_nuevo, actor_id, rol_actor,
         motivo, fecha_cambio)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())`,
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())`,
     [
       e.reservaId,
       e.tipoCambio.toUpperCase() === 'RECORDATORIO'
@@ -132,7 +132,10 @@ export async function listarHistorial(
   return rows.map((f: any) => ({
     id: f.id,
     reservaId: f.reserva_id,
-    tipoCambio: TIPO_CAMBIO_DESDE_CODIGO[String(f.tipo_cambio).trim()] ?? f.tipo_cambio,
+    tipoCambio:
+    String(f.tipo_cambio).trim() === 'R'
+    ? 'RECORDATORIO'
+    : (TIPO_CAMBIO_DESDE_CODIGO[String(f.tipo_cambio).trim()] ?? f.tipo_cambio),
     campoModificado: f.campo_modificado,
     valorAnterior: f.valor_anterior,
     valorNuevo: f.valor_nuevo,

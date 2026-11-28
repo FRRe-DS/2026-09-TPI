@@ -45,6 +45,7 @@ for (let intento = 0; intento <= MAX_REINTENTOS; intento++) {
         persistent: true,
         contentType: 'application/json',
         messageId: evento.eventoId,
+        appId: 'M9',
     });
 
       // Espera la confirmación del broker, no la entrega a M8.
