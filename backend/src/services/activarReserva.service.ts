@@ -1,5 +1,5 @@
 import { transaccion } from '../db/pool';
-import { errores } from '../errors/AppError';
+import { AppError, errores } from '../errors/AppError';
 import { Reserva } from '../models/reserva';
 import { registrarHistorial } from '../repositories/historial.repository';
 import {
@@ -7,7 +7,7 @@ import {
   guardarSolicitudDespacho,
   tomarReservaParaActivar,
 } from '../repositories/reserva.repository';
-import { crearSolicitudDespacho } from '../stubs/m5Despacho.stub';
+import { crearSolicitudDespacho } from '../integraciones/m5Despacho';
 import {
   reservasActivacionDuracionHistogram,
   reservasActivacionesCounter,
@@ -35,10 +35,12 @@ export async function activarReserva(id: string): Promise<Reserva> {
       ({ solicitudId } = await crearSolicitudDespacho(activada));
       reservasActivacionesCounter.add(1, { resultado: 'confirmada' });
       reservasActivacionDuracionHistogram.record(Date.now() - inicioActivacion, { resultado: 'confirmada' });
-    } catch {
+        } catch (error) {
       reservasActivacionesCounter.add(1, { resultado: 'error' });
       reservasActivacionDuracionHistogram.record(Date.now() - inicioActivacion, { resultado: 'error' });
       // Al fallar, la transacción se deshace y la reserva vuelve a CONFIRMADA.
+      // Si M5 rechazó los datos (422) o no está disponible (503), el error se informa tal cual.
+      if (error instanceof AppError) throw error;
       throw errores.servicioNoDisponible(
         'M5 no pudo crear la solicitud de despacho. La reserva sigue CONFIRMADA y se puede reintentar.',
       );
