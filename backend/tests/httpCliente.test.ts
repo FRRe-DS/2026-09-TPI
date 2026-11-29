@@ -257,7 +257,7 @@ describe('httpCliente.llamarModulo', () => {
           });
         }),
     );
-
+  const inicio = Date.now();
     try {
       const resultado = capturarError(llamarModulo({ modulo: 'M2', metodo: 'GET', url: URL_M2 }));
       await vi.advanceTimersByTimeAsync(120);
