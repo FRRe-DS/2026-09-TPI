@@ -7,11 +7,8 @@ vi.mock('../src/integraciones/tokenServicio', () => ({
 }));
 
 import { app } from '../src/app';
-persona2/m4-seguridad
-import './m4Simulado';
-
 import { config } from '../src/config/env';
-main
+import './m4Simulado';
 import { pool } from '../src/db/pool';
 
 // RF-9.12: cada cambio de estado deja su fila en historial_reserva, escrita por el backend.
