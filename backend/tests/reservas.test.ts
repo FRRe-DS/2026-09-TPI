@@ -5,12 +5,15 @@ import type { Reserva } from '../src/models/reserva';
 
 vi.mock('../src/config/env', () => ({ config: {
   anticipacionMinimaMinutos: 60, anticipacionMaximaDias: 30, corsOrigin: '*',
+  timeoutModulosMs: 3000, keycloakRealm: 'ds-2026-realm', keycloakClientId: 'grupo-09',
 } }));
 vi.mock('../src/db/pool', () => ({ pool: {}, transaccion: vi.fn() }));
 vi.mock('../src/repositories/reserva.repository');
 vi.mock('../src/repositories/historial.repository');
 
 import { app } from '../src/app';
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
+import './m4Simulado';
 import { transaccion } from '../src/db/pool';
 import { actualizarDatosReserva, buscarReservaPorId, cancelarReservaEnBase, confirmarReservaEnBase } from '../src/repositories/reserva.repository';
 import { listarHistorial, registrarHistorial } from '../src/repositories/historial.repository';
@@ -38,11 +41,12 @@ beforeEach(() => {
 });
 
 describe('reservas con repositorios simulados (sin base de datos)', () => {
-  it('confirma una pendiente y registra tarifa e historial en la transacción recibida', async () => {
+  it('confirma una pendiente: valida fuera de la transacción y guarda tarifa e historial en una transacción corta', async () => {
     reserva.estado = 'PENDIENTE';
     // AUTO: 1000 + 300 por km; Centro -> Aeropuerto = 7 km
-    expect(await confirmarReserva(id, db)).toMatchObject({ estado: 'CONFIRMADA', tarifaEstimada: 3100 });
-    expect(transaccion).not.toHaveBeenCalled();
+    expect(await confirmarReserva(id)).toMatchObject({ estado: 'CONFIRMADA', tarifaEstimada: 3100 });
+    expect(transaccion).toHaveBeenCalledTimes(1);
+    expect(buscarReservaPorId).toHaveBeenCalledWith({}, id); // pool, sin bloquear
     expect(registrarHistorial).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ tipoCambio: 'CONFIRMACION' }));
   });
 

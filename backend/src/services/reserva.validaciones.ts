@@ -1,10 +1,9 @@
 import { config } from '../config/env';
 import { AppError, errores } from '../errors/AppError';
 import { CambiosReserva, Direccion, TipoVehiculo } from '../models/reserva';
-import { verificarClienteHabilitado } from '../stubs/m2Clientes.stub';
-import { consultarRuta } from '../stubs/m4Ubicacion.stub';
-import { estimarTarifa } from '../stubs/m7Tarifas.stub';
-import { obtenerCoordenadas } from './geocodificacion.service';
+import { verificarClienteHabilitado } from '../integraciones/m2Clientes';
+import { consultarRuta, obtenerCoordenadas } from '../integraciones/m4Ubicacion';
+import { estimarTarifa } from '../integraciones/m7Tarifas';
 
 const CAMPOS = ['origen', 'destino', 'tipoVehiculo', 'fechaHora', 'zonaHoraria'];
 
@@ -35,18 +34,13 @@ export function validarVentana(fecha: Date, ahora = new Date()): void {
 }
 
 // Origen y destino aceptan los MISMOS dos formatos en POST y en PATCH:
-//  - texto ("UTN"): se buscan las coordenadas con la geocodificación simulada de M4
+//  - texto ("UTN"): se buscan las coordenadas con la geocodificación de M4
 //  - objeto { direccion, latitud, longitud }: se usan las coordenadas recibidas (ej. desde el mapa)
 export async function resolverUbicacion(valor: unknown): Promise<Direccion> {
   if (typeof valor === 'string') {
     const direccion = valor.trim();
     if (!direccion) throw errores.datosInvalidos(['La dirección no puede estar vacía']);
-    const coordenadas = await obtenerCoordenadas(direccion);
-    if (!coordenadas) {
-      throw new AppError(400, 'COORDENADAS_NO_DISPONIBLES',
-        'No se pudieron obtener las coordenadas del origen o destino', { direccion });
-    }
-    return { direccion, ...coordenadas };
+    return { direccion, ...await obtenerCoordenadas(direccion) };
   }
   return validarDireccion(valor);
 }
@@ -60,19 +54,21 @@ export async function validarClienteHabilitado(clienteId: string): Promise<void>
   }
 }
 
-// RF-9.3 y RF-9.4: cobertura y distancia (M4) y tarifa estimada (M7). Una sola "calculadora" para todos.
+// RF-9.3 y RF-9.4: cobertura, distancia y duración (M4) y tarifa estimada (M7). Una sola "calculadora" para todos.
+// M7 recibe la distancia y la duración que da M4, y la fecha y hora del viaje.
 export async function validarRutaYEstimarTarifa(
   origen: Direccion,
   destino: Direccion,
   tipoVehiculo: TipoVehiculo,
+  fechaHora: Date,
 ): Promise<{ tarifaEstimada: number; distanciaKm: number }> {
-  const ruta = await consultarRuta(origen, destino);
-  if (!ruta.cubierta) {
-    throw errores.reglaIncumplida('El origen o destino está fuera de la zona de cobertura', {
-      regla: 'FUERA_DE_COBERTURA',
-    });
-  }
-  const tarifaEstimada = await estimarTarifa(tipoVehiculo, ruta.distanciaKm);
+  const ruta = await consultarRuta(origen, destino, tipoVehiculo);
+  const tarifaEstimada = await estimarTarifa({
+    tipoVehiculo,
+    distanciaKm: ruta.distanciaKm,
+    duracionMin: ruta.duracionMin,
+    fechaHora,
+  });
   return { tarifaEstimada, distanciaKm: ruta.distanciaKm };
 }
 

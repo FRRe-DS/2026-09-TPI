@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'crypto';
 import { app } from '../src/app';
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
+import './m4Simulado';
 
 describe('GET /reservas', () => {
 
