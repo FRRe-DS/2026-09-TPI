@@ -4,10 +4,12 @@ import { randomUUID } from 'crypto';
 
 vi.mock('../src/integraciones/tokenServicio', () => ({
     obtenerTokenServicio: vi.fn().mockResolvedValue('token-de-prueba'),
+    olvidarTokenServicio: vi.fn(),
 }));
 
 import { app } from '../src/app';
 import { config } from '../src/config/env';
+import './m4Simulado';
 import { pool } from '../src/db/pool';
 
 // RF-9.12: cada cambio de estado deja su fila en historial_reserva, escrita por el backend.
@@ -76,11 +78,15 @@ describe('Historial de la reserva', () => {
         // El solicitud_id es único porque la base lo exige (restricción UNIQUE).
         const m5UrlOriginal = config.m5Url;
         config.m5Url = 'http://m5.test';
-        vi.stubGlobal('fetch', vi.fn(async () =>
-            new Response(JSON.stringify({ solicitud_id: `sol-${randomUUID()}` }), {
-                status: 201,
-                headers: { 'Content-Type': 'application/json' },
-            }),
+        // Solo se responde por M5; M4 sigue respondiendo con su simulación (m4Simulado).
+        const fetchAnterior = globalThis.fetch;
+        vi.stubGlobal('fetch', vi.fn(async (url: string | URL, opciones?: RequestInit) =>
+            String(url).startsWith('http://m5.test')
+                ? new Response(JSON.stringify({ solicitud_id: `sol-${randomUUID()}` }), {
+                    status: 201,
+                    headers: { 'Content-Type': 'application/json' },
+                })
+                : fetchAnterior(url, opciones),
         ));
 
         try {
@@ -94,7 +100,7 @@ describe('Historial de la reserva', () => {
             expect(historial.body.map((h: { tipoCambio: string }) => h.tipoCambio))
                 .toEqual(['CREACION', 'CONFIRMACION', 'ACTIVACION']);
         } finally {
-            vi.unstubAllGlobals();
+            vi.stubGlobal('fetch', fetchAnterior);
             config.m5Url = m5UrlOriginal;
         }
 
