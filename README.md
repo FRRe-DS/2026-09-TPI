@@ -142,13 +142,15 @@ Esto levanta todo el entorno local en un solo comando:
 
 #### Usuarios provisorios de Keycloak (entorno local)
 
-Configurados en `keycloak/realm-config/ds-2026-realm.json` (provisorios hasta recibir los `sub` reales de M2):
+Configurados en `keycloak/realm-config/ds-2026-realm.json` y referenciados en `db/seed.sql` (provisorios hasta confirmar los `sub` definitivos con M2; ver [docs/base-de-datos.md](docs/base-de-datos.md)):
 
 | Usuario | Contraseña | Rol | `sub` |
 |---|---|---|---|
 | `cliente1` | `cliente123` | `CLIENTE` | `11111111-1111-4111-8111-111111111111` |
 | `cliente2` | `cliente123` | `CLIENTE` | `22222222-2222-4222-8222-222222222222` |
 | `operador1` | `operador123` | `OPERADOR` | `33333333-3333-4333-8333-333333333333` |
+
+En Docker Compose, el servicio `api` toma por defecto los nombres de red internos (`redis://redis:6379`, `amqp://rabbitmq:5672`, `http://keycloak:8080` con `KEYCLOAK_ISSUER=http://localhost:8080/realms/ds-2026-realm` y `FRONT_URL=http://localhost:5173`), y `frontend` inicia con `VITE_USE_MOCK=false`, todo configurable mediante variables de entorno.
 
 Consola de administración de Keycloak: `http://localhost:8080` (por defecto `admin` / `admin`, configurable con `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD`).
 

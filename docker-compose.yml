@@ -5,8 +5,15 @@ services:
       dockerfile: backend/Dockerfile
     image: grupo9/m9-reservas:0.1.0
     env_file: .env
+    environment:
+      PORT: ${PORT:-3000}
+      REDIS_URL: ${DOCKER_REDIS_URL:-redis://redis:6379}
+      RABBITMQ_URL: ${DOCKER_RABBITMQ_URL:-amqp://rabbitmq:5672}
+      KEYCLOAK_URL: ${DOCKER_KEYCLOAK_URL:-http://keycloak:8080}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8080/realms/ds-2026-realm}
+      FRONT_URL: ${FRONT_URL:-http://localhost:5173}
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
     depends_on:
       - rabbitmq
       - redis
@@ -52,6 +59,7 @@ services:
       - "5173:5173"
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+      VITE_USE_MOCK: ${VITE_USE_MOCK:-false}
       VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8080}
       VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-ds-2026-realm}
       VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-m9-front}

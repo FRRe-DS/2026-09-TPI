@@ -6,8 +6,10 @@ import { randomUUID } from 'crypto';
 import { NextFunction, Request, Response } from 'express';
 import { trace } from '@opentelemetry/api';
 import { ejecutarConRequestId } from '../integraciones/httpCliente';
+import { extraerReservaId, NivelLog, registrarLog } from '../utils/logger';
 
 export function requestId(req: Request, res: Response, next: NextFunction) {
+  const inicio = Date.now();
   const recibido = req.get('X-Request-Id');
   const id = recibido && recibido.trim() !== '' ? recibido : randomUUID();
   res.locals.requestId = id;
@@ -16,6 +18,22 @@ export function requestId(req: Request, res: Response, next: NextFunction) {
   const activeSpan = trace.getActiveSpan();
   if (activeSpan) {
     activeSpan.setAttribute('http.request_id', id);
+  }
+
+  if (typeof res.on === 'function') {
+    res.on('finish', () => {
+      const nivel: NivelLog =
+        res.statusCode >= 500 ? 'ERROR' : res.statusCode >= 400 ? 'WARN' : 'INFO';
+      const ruta = `${req.baseUrl ?? ''}${req.path ?? ''}` || req.path;
+      registrarLog(nivel, 'Pedido HTTP finalizado', {
+        requestId: id,
+        reservaId: extraerReservaId(req, res),
+        metodo: req.method,
+        ruta,
+        status: res.statusCode,
+        duracionMs: Date.now() - inicio,
+      });
+    });
   }
 
   ejecutarConRequestId(id, next);
