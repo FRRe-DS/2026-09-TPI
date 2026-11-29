@@ -11,10 +11,8 @@ vi.mock('../src/services/confirmarReserva.service', () => ({
 }));
 
 import { app } from '../src/app';
-import { activarModulosSimulados } from './modulosSimulados';
-
-// M2 y M7 simulados por red (ver tests/modulosSimulados.ts).
-activarModulosSimulados();
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
+import './m4Simulado';
 
 describe('Fallo técnico durante la confirmación automática', () => {
 

@@ -12,11 +12,12 @@ vi.mock('../src/repositories/reserva.repository');
 vi.mock('../src/repositories/historial.repository');
 
 import { app } from '../src/app';
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
+import './m4Simulado';
 import { transaccion } from '../src/db/pool';
 import { actualizarDatosReserva, buscarReservaPorId, cancelarReservaEnBase, confirmarReservaEnBase } from '../src/repositories/reserva.repository';
 import { listarHistorial, registrarHistorial } from '../src/repositories/historial.repository';
 import { confirmarReserva } from '../src/services/confirmarReserva.service';
-import { activarModulosSimulados } from './modulosSimulados';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const db = {} as PoolClient;
@@ -24,7 +25,6 @@ let reserva: Reserva;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  activarModulosSimulados(); // M2 y M7 simulados por red (ver tests/modulosSimulados.ts)
   reserva = {
     id, clienteId: 'cli-001', estado: 'CONFIRMADA', tipoVehiculo: 'AUTO',
     origen: { direccion: 'Centro', latitud: -27.45, longitud: -58.98 },

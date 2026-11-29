@@ -1,12 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'crypto';
-import { app } from '../src/app';
-import { activarModulosSimulados } from './modulosSimulados';
-import { pool } from '../src/db/pool';
 
-// M2 y M7 simulados por red (ver tests/modulosSimulados.ts).
-activarModulosSimulados();
+vi.mock('../src/integraciones/tokenServicio', () => ({
+    obtenerTokenServicio: vi.fn().mockResolvedValue('token-de-prueba'),
+    olvidarTokenServicio: vi.fn(),
+}));
+
+import { app } from '../src/app';
+import { config } from '../src/config/env';
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
+import './m4Simulado';
+import { pool } from '../src/db/pool';
 
 // RF-9.12: cada cambio de estado deja su fila en historial_reserva, escrita por el backend.
 function datosReserva() {
@@ -68,17 +73,37 @@ describe('Historial de la reserva', () => {
 
     });
 
-    it('el historial completo sale ordenado por GET /reservas/:id/historial', async () => {
+        it('el historial completo sale ordenado por GET /reservas/:id/historial', async () => {
 
-        const creada = await request(app).post('/reservas').send(datosReserva());
-        const id = creada.body.reserva.id;
+        // La activación ahora le pide la solicitud a M5: se simula su respuesta.
+        // El solicitud_id es único porque la base lo exige (restricción UNIQUE).
+        const m5UrlOriginal = config.m5Url;
+        config.m5Url = 'http://m5.test';
+        // Solo se responde por M5; M4 sigue respondiendo con su simulación (m4Simulado).
+        const fetchAnterior = globalThis.fetch;
+        vi.stubGlobal('fetch', vi.fn(async (url: string | URL, opciones?: RequestInit) =>
+            String(url).startsWith('http://m5.test')
+                ? new Response(JSON.stringify({ solicitud_id: `sol-${randomUUID()}` }), {
+                    status: 201,
+                    headers: { 'Content-Type': 'application/json' },
+                })
+                : fetchAnterior(url, opciones),
+        ));
 
-        await request(app).post(`/reservas/${id}/activar`).expect(200);
+        try {
+            const creada = await request(app).post('/reservas').send(datosReserva());
+            const id = creada.body.reserva.id;
 
-        const historial = await request(app).get(`/reservas/${id}/historial`);
-        expect(historial.status).toBe(200);
-        expect(historial.body.map((h: { tipoCambio: string }) => h.tipoCambio))
-            .toEqual(['CREACION', 'CONFIRMACION', 'ACTIVACION']);
+            await request(app).post(`/reservas/${id}/activar`).expect(200);
+
+            const historial = await request(app).get(`/reservas/${id}/historial`);
+            expect(historial.status).toBe(200);
+            expect(historial.body.map((h: { tipoCambio: string }) => h.tipoCambio))
+                .toEqual(['CREACION', 'CONFIRMACION', 'ACTIVACION']);
+        } finally {
+            vi.stubGlobal('fetch', fetchAnterior);
+            config.m5Url = m5UrlOriginal;
+        }
 
     });
 

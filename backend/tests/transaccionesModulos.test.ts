@@ -9,14 +9,15 @@ import { cancelarReservaEnBase, buscarReservaPorId } from '../src/repositories/r
 import { confirmarReserva } from '../src/services/confirmarReserva.service';
 import { reservasCreadasCounter } from '../src/telemetry/metrics';
 import { crearReservaDePrueba, datosValidos, limpiarBase } from './helpers';
-import { activarModulosSimulados, contarLlamados, LlamadoSimulado, URL_M2, URL_M7 } from './modulosSimulados';
+import { contarLlamados, LlamadoSimulado, llamadosSimulados, URL_M2, URL_M7 } from './modulosSimulados';
+import './m4Simulado';
 
 let llamados: LlamadoSimulado[];
 
 beforeEach(async () => {
   await limpiarBase();
   vi.restoreAllMocks();
-  llamados = activarModulosSimulados();
+  llamados = llamadosSimulados();
 });
 
 afterAll(() => {

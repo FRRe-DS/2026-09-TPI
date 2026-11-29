@@ -1,11 +1,12 @@
 // Simulación de Keycloak, M2 y M7 para las pruebas: reemplaza fetch y responde con el formato
 // de sus contratos. No es un stub del código de M9: el código real (httpCliente, tokenServicio,
 // m2Clientes y m7Tarifas) se ejecuta completo; solo la red está simulada.
+// Uso: import './modulosSimulados'; ANTES de import './m4Simulado'; (así M4 se suma encima).
 //   - M2: un clienteId que empieza con "bloqueado" está BLOQUEADO; uno que empieza con
 //     "inexistente" responde 404; los demás están ACTIVO.
 //   - M7: total = 1000 + 300 por km (auto) o 200 por km (moto), redondeado.
 //   - M7 cargos de cancelación: responde 201.
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 import { config } from '../src/config/env';
 import { olvidarTokenServicio } from '../src/integraciones/tokenServicio';
 
@@ -50,8 +51,16 @@ function responder(url: string, metodo: string, cuerpo: unknown): Response {
 
 // Configura las URLs y el secreto de prueba y reemplaza fetch. Devuelve la lista de llamados
 // para poder contar cuántas veces se llamó a cada módulo.
+let llamadosActuales: LlamadoSimulado[] = [];
+
+// Los llamados que recibieron M2, M7 y Keycloak en el test actual.
+export function llamadosSimulados(): LlamadoSimulado[] {
+  return llamadosActuales;
+}
+
 export function activarModulosSimulados(): LlamadoSimulado[] {
   const llamados: LlamadoSimulado[] = [];
+  llamadosActuales = llamados;
   config.keycloakUrl = URL_KEYCLOAK;
   config.keycloakClientSecret = 'secreto-de-prueba';
   config.m2Url = URL_M2;
@@ -73,3 +82,8 @@ export function activarModulosSimulados(): LlamadoSimulado[] {
 export function contarLlamados(llamados: LlamadoSimulado[], urlBase: string): number {
   return llamados.filter((llamado) => llamado.url.startsWith(`${urlBase}/`)).length;
 }
+
+// Se activa antes de cada test del archivo que lo importa.
+beforeEach(() => {
+  activarModulosSimulados();
+});

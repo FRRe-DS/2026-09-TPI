@@ -2,11 +2,9 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'crypto';
 import { app } from '../src/app';
-import { activarModulosSimulados } from './modulosSimulados';
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
+import './m4Simulado';
 import { pool } from '../src/db/pool';
-
-// M2 y M7 simulados por red (ver tests/modulosSimulados.ts).
-activarModulosSimulados();
 
 describe('Reservas rechazadas', () => {
 
@@ -50,11 +48,7 @@ describe('Reservas rechazadas', () => {
             .post('/reservas')
             .send({
                 clienteId: '25',
-                origen: {
-                    direccion: 'Ruta 11 km 1000 FUERA DE ZONA',
-                    latitud: -26.18,
-                    longitud: -58.17
-                },
+                origen: 'Ruta 11 km 1000 FUERA DE ZONA',
                 destino: 'Aeropuerto',
                 tipoVehiculo: 'AUTO',
                 fechaHora: new Date(
