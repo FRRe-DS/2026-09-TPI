@@ -9,6 +9,7 @@ vi.mock('../src/integraciones/tokenServicio', () => ({
 
 import { app } from '../src/app';
 import { config } from '../src/config/env';
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
 import './m4Simulado';
 import { pool } from '../src/db/pool';
 

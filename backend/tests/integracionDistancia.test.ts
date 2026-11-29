@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { expect, it, vi } from 'vitest';
 import { app } from '../src/app';
+import './modulosSimulados'; // M2, M7 y Keycloak simulados por red
 import './m4Simulado';
 
 it('crea una reserva con direcciones de texto mediante el contrato HTTP de M4', async () => {
