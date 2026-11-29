@@ -5,6 +5,7 @@ import { config } from './config/env';
 
 import { iniciarActivacionAutomatica } from './tareas/activacionAutomatica';
 import { iniciarRecordatorios } from './tareas/recordatorios';
+import { iniciarTareaVencimiento } from './tareas/vencimiento';
 
 app.listen(config.port, () => {
   console.log(`M9 Reservas escuchando en http://localhost:${config.port}`);
@@ -14,4 +15,5 @@ app.listen(config.port, () => {
   // Iniciamos las tareas automáticas de Persona 4.
   iniciarRecordatorios();
   iniciarActivacionAutomatica();
+  iniciarTareaVencimiento();
 });
