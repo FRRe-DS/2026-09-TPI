@@ -1,8 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'crypto';
+
+vi.mock('../src/integraciones/tokenServicio', () => ({
+    obtenerTokenServicio: vi.fn().mockResolvedValue('token-de-prueba'),
+}));
+
 import { app } from '../src/app';
+persona2/m4-seguridad
 import './m4Simulado';
+
+import { config } from '../src/config/env';
+main
 import { pool } from '../src/db/pool';
 
 // RF-9.12: cada cambio de estado deja su fila en historial_reserva, escrita por el backend.
@@ -65,17 +74,33 @@ describe('Historial de la reserva', () => {
 
     });
 
-    it('el historial completo sale ordenado por GET /reservas/:id/historial', async () => {
+        it('el historial completo sale ordenado por GET /reservas/:id/historial', async () => {
 
-        const creada = await request(app).post('/reservas').send(datosReserva());
-        const id = creada.body.reserva.id;
+        // La activación ahora le pide la solicitud a M5: se simula su respuesta.
+        // El solicitud_id es único porque la base lo exige (restricción UNIQUE).
+        const m5UrlOriginal = config.m5Url;
+        config.m5Url = 'http://m5.test';
+        vi.stubGlobal('fetch', vi.fn(async () =>
+            new Response(JSON.stringify({ solicitud_id: `sol-${randomUUID()}` }), {
+                status: 201,
+                headers: { 'Content-Type': 'application/json' },
+            }),
+        ));
 
-        await request(app).post(`/reservas/${id}/activar`).expect(200);
+        try {
+            const creada = await request(app).post('/reservas').send(datosReserva());
+            const id = creada.body.reserva.id;
 
-        const historial = await request(app).get(`/reservas/${id}/historial`);
-        expect(historial.status).toBe(200);
-        expect(historial.body.map((h: { tipoCambio: string }) => h.tipoCambio))
-            .toEqual(['CREACION', 'CONFIRMACION', 'ACTIVACION']);
+            await request(app).post(`/reservas/${id}/activar`).expect(200);
+
+            const historial = await request(app).get(`/reservas/${id}/historial`);
+            expect(historial.status).toBe(200);
+            expect(historial.body.map((h: { tipoCambio: string }) => h.tipoCambio))
+                .toEqual(['CREACION', 'CONFIRMACION', 'ACTIVACION']);
+        } finally {
+            vi.unstubAllGlobals();
+            config.m5Url = m5UrlOriginal;
+        }
 
     });
 
