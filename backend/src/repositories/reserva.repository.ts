@@ -113,6 +113,35 @@ export async function listarReservasPorCliente(
   return rows.map(filaAReserva);
 }
 
+/**
+ * Busca reservas CONFIRMADAS cuya fecha de viaje
+ * esté dentro de los próximos minutos indicados.
+ */
+export async function listarReservasConfirmadasParaActivar(
+  db: Ejecutor,
+  anticipacionMinutos: number,
+  ahora: Date = new Date(),
+): Promise<Reserva[]> {
+  const fechaLimite = new Date(
+    ahora.getTime() + anticipacionMinutos * 60_000,
+  );
+
+  const { rows } = await db.query(
+    `SELECT * FROM reserva
+    WHERE estado = $1
+      AND fecha_hora >= $2
+      AND fecha_hora <= $3
+    ORDER BY fecha_hora`,
+    [
+      CODIGO_ESTADO.CONFIRMADA,
+      ahora,
+      fechaLimite,
+    ],
+  );
+
+  return rows.map(filaAReserva);
+}
+
 // Actualiza SOLO si la reserva sigue en un estado editable (PENDIENTE o CONFIRMADA).
 // Si otro proceso la canceló o activó un instante antes, devuelve null.
 export async function actualizarDatosReserva(
