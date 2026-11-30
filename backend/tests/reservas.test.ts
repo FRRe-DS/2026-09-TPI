@@ -4,7 +4,7 @@ import type { PoolClient } from 'pg';
 import type { Reserva } from '../src/models/reserva';
 
 vi.mock('../src/config/env', () => ({ config: {
-  anticipacionMinimaMinutos: 60, anticipacionMaximaDias: 30, corsOrigin: '*',
+  anticipacionMinimaMinutos: 60, anticipacionMaximaDias: 30,
   timeoutModulosMs: 3000, keycloakRealm: 'ds-2026-realm', keycloakClientId: 'grupo-09',
 } }));
 vi.mock('../src/db/pool', () => ({ pool: {}, transaccion: vi.fn() }));
