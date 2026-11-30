@@ -13,7 +13,6 @@ export const config = {
   dbSsl: !esPrueba && process.env.DB_SSL === 'true',
   anticipacionMinimaMinutos: Number(process.env.ANTICIPACION_MINIMA_MINUTOS ?? 60),
   anticipacionMaximaDias: Number(process.env.ANTICIPACION_MAXIMA_DIAS ?? 30),
-  corsOrigin: process.env.CORS_ORIGIN ?? '*',
 
   // Otros módulos (RNF-06: las URLs se configuran afuera del código).
   // Con || una variable vacía (o un número mal escrito) toma el valor por defecto.
