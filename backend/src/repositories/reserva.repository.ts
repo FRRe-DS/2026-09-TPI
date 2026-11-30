@@ -84,7 +84,7 @@ export async function confirmarReservaEnBase(
 ): Promise<Reserva | null> {
   const { rows } = await db.query(
     `UPDATE reserva SET estado = $2, tarifa_estimada = $3, modificada_en = now()
-      WHERE id = $1 AND estado = $4
+     WHERE id = $1 AND estado = $4
      RETURNING *`,
     [id, CODIGO_ESTADO.CONFIRMADA, tarifaEstimada, CODIGO_ESTADO.PENDIENTE],
   );

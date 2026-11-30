@@ -257,14 +257,14 @@ describe('httpCliente.llamarModulo', () => {
           });
         }),
     );
-  const inicio = Date.now();
+
     try {
       const resultado = capturarError(llamarModulo({ modulo: 'M2', metodo: 'GET', url: URL_M2 }));
       await vi.advanceTimersByTimeAsync(120);
       const error = await resultado;
       expect(error.status).toBe(503);
-      expect(Date.now() - inicio).toBeLessThan(200);
-      expect(fetchSimulado).toHaveBeenCalled();
+      expect(fetchSimulado).toHaveBeenCalledTimes(3);
+      expect(timeout.mock.calls).toEqual([[120], [70], [20]]);
     } finally {
       timeout.mockRestore();
       vi.useRealTimers();

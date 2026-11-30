@@ -12,7 +12,6 @@ export const pool = new Pool({
 export type Ejecutor = Pool | PoolClient;
 
 // Exchange propuesto en el catálogo oficial de M8.
-// Confirmar con Ramiro antes de integrar el PR.
 const EXCHANGE_M8 = 'movilidad.eventos';
 
 // Cada conexión tiene sus propios eventos pendientes.
