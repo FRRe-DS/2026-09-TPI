@@ -1,3 +1,4 @@
+[integracion-reservas (2).md](https://github.com/user-attachments/files/35703821/integracion-reservas.2.md)
 # Integración de M9 Reservas con los otros módulos
 
 Qué usa M9 de cada módulo, con qué grupo se acordó y qué falta. Se actualiza cada vez que se cierra un acuerdo.
@@ -31,7 +32,7 @@ Qué usa M9 de cada módulo, con qué grupo se acordó y qué falta. Se actualiz
 | M4 Ubicación | 3 | `http://localhost:8000` (su Docker; sin URL pública) | `POST /api/v1/geocodificaciones` y `GET /api/v1/rutas/estimacion` | Acordado |
 | M5 Despacho | 4 | `http://localhost:3001/api/v1` (puerto de su README y su Dockerfile) | `POST /solicitudes/desde-reserva`; M5 llama a `POST /reservas/{id}/despacho` | Acordado |
 | M7 Tarifas | 6 y 11 | `http://localhost:8000` (Grupo 6, según su README) | `POST /api/v1/tarifas/estimaciones` y `POST /api/v1/cargos-cancelacion` | Faltan los scopes en el Keycloak compartido |
-| M8 Notificaciones | 7 | Pendiente (RabbitMQ) | Eventos en el exchange `movilidad.eventos` | Falta el RabbitMQ al que se publica |
+| M8 Notificaciones | 7 | Pendiente (RabbitMQ) | Eventos en el exchange `urban_mobility_events` | Falta el RabbitMQ al que se publica |
 
 ### M2 Clientes (Grupo 17)
 
@@ -87,10 +88,13 @@ Qué usa M9 de cada módulo, con qué grupo se acordó y qué falta. Se actualiz
 
 ### M8 Notificaciones (Grupo 7)
 
-- Vía acordada: RabbitMQ, exchange `movilidad.eventos` (topic, duradero), routing keys `reserva.creada`,
-  `reserva.modificada`, `reserva.confirmada`, `reserva.cancelada`, `reserva.recordatorio`, `reserva.activada` y
-  `reserva.vencida`. Mensaje persistente, JSON, `app_id` "M9". Formato en `docs/catalogo_eventos.md`.
-- Pendiente: a qué RabbitMQ se conecta M9 para que los eventos le lleguen a M8.
+- Vía acordada: RabbitMQ, exchange `urban_mobility_events` (tipo topic).
+- Routing keys confirmadas por M8: `reservation.created`, `reservation.modified`,
+  `reservation.confirmed`, `reservation.reminder`, `reservation.activated`,
+  `reservation.cancelled` y `reservation.expired`.
+- Formatos aceptados por M8: formato canónico (`eventId`, `eventType`, `timestamp`,
+  `version`, `data`) y formato `EventoEntrada` del contrato unificado.
+- Pendiente: confirmar a qué RabbitMQ se conecta M9 para que los eventos le lleguen a M8.
 
 ## Contrato de M9 con el Grupo 8
 
