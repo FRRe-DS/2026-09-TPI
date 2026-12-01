@@ -11,7 +11,7 @@ import { consultarReserva, crearReserva } from '../services/crearReserva.service
 const CONDICIONES = {
   confirmacion: 'La reserva se confirma si el cliente está habilitado, las ubicaciones son válidas y se cumple la anticipación permitida.',
   modificacion: 'Se permite modificar reservas pendientes o confirmadas hasta 60 minutos antes del viaje. La nueva fecha debe respetar la anticipación mínima de 60 minutos y máxima de 30 días.',
-  cancelacion: 'Se permite cancelar reservas pendientes o confirmadas hasta 60 minutos antes del viaje.',
+  cancelacion: 'Se permite cancelar reservas pendientes o confirmadas indicando un motivo. Si la reserva está confirmada y faltan menos de 60 minutos para el viaje, se registra un cargo por cancelación..',
   activacion: 'Una reserva activada no puede modificarse ni cancelarse.',
   tarifa: 'La tarifa informada es estimada y no representa un precio definitivo.',
 };
