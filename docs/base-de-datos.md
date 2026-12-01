@@ -24,25 +24,21 @@ Documentación del esquema PostgreSQL, migraciones, datos semilla y usuarios de 
 2. `002_activada_puede_vencer.sql`: actualiza `fn_validar_transiciones_reserva()` para habilitar la transición `A -> V` (ACTIVADA a VENCIDA).
 3. `003_historial_recordatorio.sql`: actualiza `chk_historial_tipo_cambio` para habilitar el código `'R'` (recordatorio enviado, RF-9.8 / RF-9.12).
 
-## Clientes de prueba (provisorios)
+## Clientes de prueba (realm compartido)
 
-> **Estado actual:** Mientras se termina de coordinar el repositorio/servicio definitivo de M2 Clientes y Keycloak compartido, `db/seed.sql` utiliza los `sub` (UUID) provisorios definidos en `keycloak/realm-config/ds-2026-realm.json` para el entorno local.
+> **Estado actual:** El entorno utiliza la imagen del Keycloak compartido (`ghcr.io/lucasbarbagallo/2026-tpi-m1/keycloak:latest`), cuyo realm está definido en `keycloak/realm-config/ds-2026-realm.json` del repositorio `lucasbarbagallo/2026-TPI-M1`.
 
-| Usuario Keycloak | Rol | `sub` (`cliente_id` en M9) | Uso en `db/seed.sql` |
+| Usuario Keycloak | Rol | `sub` (`cliente_id` en M9) | Estado en M2 / Uso |
 |---|---|---|---|
-| `cliente1` | `CLIENTE` | `11111111-1111-4111-8111-111111111111` | 10 reservas de ejemplo (2 en cada estado: `P`, `C`, `A`, `X`, `V`) |
-| `cliente2` | `CLIENTE` | `22222222-2222-4222-8222-222222222222` | 10 reservas de ejemplo (2 en cada estado: `P`, `C`, `A`, `X`, `V`) |
-| `operador1` | `OPERADOR` | `33333333-3333-4333-8333-333333333333` | Acceso de operador para consultar y cancelar reservas (sin filas propias en `seed.sql`) |
+| `cliente2` | `CLIENTE` | `c1e00000-0000-4000-8000-000000000002` | `ACTIVO` en M2 — 10 reservas de ejemplo en `db/seed.sql` (2 en cada estado: `P`, `C`, `A`, `X`, `V`) |
+| `cliente3` | `CLIENTE` | `c1e00000-0000-4000-8000-000000000003` | `ACTIVO` en M2 — 10 reservas de ejemplo en `db/seed.sql` (2 en cada estado: `P`, `C`, `A`, `X`, `V`) |
+| `cliente4` | `CLIENTE` | `c1e00000-0000-4000-8000-000000000004` | `BLOQUEADO` en M2 — pruebas de rechazo por cliente bloqueado |
+| `operador1` | `OPERADOR` | `0be00000-0000-4000-8000-000000000001` | Acceso de operador para consultar, cancelar y activar reservas (sin filas propias en `seed.sql`) |
 
-*Nota de seguridad (RNF-19):* Las credenciales locales de desarrollo no se documentan en este archivo; se configuran en el realm local de Keycloak (`keycloak/realm-config/ds-2026-realm.json`) o en variables de entorno locales que no se suben al repositorio.
+- `cliente1` (`c1e00000-0000-4000-8000-000000000001`) queda intencionalmente sin perfil en M2 (`404`) y no se usa en `db/seed.sql`.
+- Antes de probar contra M2 levantado, ejecutar `node scripts/precargar-clientes.mjs` en el repositorio de M2 (según `docs/probar-m2.md`).
 
-### Cómo actualizar cuando M2 confirme los clientes definitivos
-
-Cuando M2 confirme los UUID reales (o se carguen clientes de prueba con estado `ACTIVO` y `BLOQUEADO` en M2), solo hace falta actualizar estos tres archivos:
-
-1. `keycloak/realm-config/ds-2026-realm.json` (ajustar o agregar los `id`/`sub` reales).
-2. `db/seed.sql` (reemplazar los `cliente_id` por los nuevos `sub`).
-3. `docs/base-de-datos.md` (actualizar la tabla de clientes de prueba).
+*Nota de seguridad (RNF-19):* Las credenciales de desarrollo no se documentan en este repositorio; están definidas en `keycloak/realm-config/ds-2026-realm.json` del repositorio `lucasbarbagallo/2026-TPI-M1`.
 
 ## Comandos útiles (entorno local)
 

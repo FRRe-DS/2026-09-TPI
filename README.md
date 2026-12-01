@@ -136,19 +136,22 @@ Esto levanta todo el entorno local en un solo comando:
 |---|---|---|
 | `api` | `3000` | Backend M9 |
 | `frontend` | `5173` | Frontend React + Vite |
-| `keycloak` | `8080` | Identidad y acceso (realm `ds-2026-realm`, client público `m9-front` con PKCE) |
+| `keycloak` | `8080` | Identidad y acceso (imagen compartida `ghcr.io/lucasbarbagallo/2026-tpi-m1/keycloak:latest`, realm `ds-2026-realm`, client público `m9-front` con PKCE) |
 | `rabbitmq` | `5672`, `15672` | Mensajería AMQP y consola de administración (`guest` / `guest`) |
 | `redis` | `6379` | Caché para estimaciones de ruta |
 
-#### Usuarios provisorios de Keycloak (entorno local)
+#### Usuarios de prueba de Keycloak (realm compartido)
 
-Configurados en `keycloak/realm-config/ds-2026-realm.json` y referenciados en `db/seed.sql` (provisorios hasta confirmar los `sub` definitivos con M2; ver [docs/base-de-datos.md](docs/base-de-datos.md)):
+Definidos en `keycloak/realm-config/ds-2026-realm.json` del repositorio `lucasbarbagallo/2026-TPI-M1` y referenciados en `db/seed.sql` (ver [docs/base-de-datos.md](docs/base-de-datos.md)):
 
-| Usuario | Contraseña | Rol | `sub` |
+| Usuario | Rol | `sub` | Estado en M2 / Uso |
 |---|---|---|---|
-| `cliente1` | `cliente123` | `CLIENTE` | `11111111-1111-4111-8111-111111111111` |
-| `cliente2` | `cliente123` | `CLIENTE` | `22222222-2222-4222-8222-222222222222` |
-| `operador1` | `operador123` | `OPERADOR` | `33333333-3333-4333-8333-333333333333` |
+| `cliente2` | `CLIENTE` | `c1e00000-0000-4000-8000-000000000002` | `ACTIVO` — usuario principal y datos en `db/seed.sql` |
+| `cliente3` | `CLIENTE` | `c1e00000-0000-4000-8000-000000000003` | `ACTIVO` — usuario adicional y datos en `db/seed.sql` |
+| `cliente4` | `CLIENTE` | `c1e00000-0000-4000-8000-000000000004` | `BLOQUEADO` — pruebas de rechazo en M2 |
+| `operador1` | `OPERADOR` | `0be00000-0000-4000-8000-000000000001` | Acceso de operador para consultar, cancelar y activar |
+
+Las contraseñas de desarrollo no se documentan aquí (RNF-19): se consultan directamente en el realm del repositorio `lucasbarbagallo/2026-TPI-M1`. `cliente1` queda sin perfil en M2 (`404`) a propósito y no se usa en `db/seed.sql`.
 
 En Docker Compose, el servicio `api` toma por defecto los nombres de red internos (`redis://redis:6379`, `amqp://rabbitmq:5672`, `http://keycloak:8080` con `KEYCLOAK_ISSUER=http://localhost:8080/realms/ds-2026-realm` y `FRONT_URL=http://localhost:5173`), y `frontend` inicia con `VITE_USE_MOCK=false`, todo configurable mediante variables de entorno.
 
