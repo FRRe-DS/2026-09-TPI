@@ -1,4 +1,3 @@
-[integracion-reservas (2).md](https://github.com/user-attachments/files/35703821/integracion-reservas.2.md)
 # Integración de M9 Reservas con los otros módulos
 
 Qué usa M9 de cada módulo, con qué grupo se acordó y qué falta. Se actualiza cada vez que se cierra un acuerdo.
@@ -22,7 +21,11 @@ Qué usa M9 de cada módulo, con qué grupo se acordó y qué falta. Se actualiz
   de otra instancia.
 - El client `grupo-09` ya trae por defecto `m2-token` y `clientes.estado:read`, y su cuenta de servicio tiene el rol
   `SERVICIO`.
-- Pendiente: el client público `m9-front` para el ingreso del front (lo agrega Marco en el repo de Lucas).
+- El client público `m9-front` (ingreso del front) y los scopes `tarifas:read`, `pagos:read` y `pagos:write` del
+  client `grupo-09` ya están en el Keycloak compartido (PR #7 del repo de Lucas, mergeado).
+- En nuestro `docker-compose.yml`, `KC_HOSTNAME_URL=http://localhost:8080` hace que el emisor (`iss`) de todos los
+  tokens sea `http://localhost:8080/realms/ds-2026-realm`, aunque el backend pida el token por `http://keycloak:8080`.
+  Es el emisor que esperan M2, M4 y M7.
 
 ## Por módulo
 
@@ -31,8 +34,8 @@ Qué usa M9 de cada módulo, con qué grupo se acordó y qué falta. Se actualiz
 | M2 Clientes | 17 | `http://localhost:8082` (su Docker; sin URL pública) | `GET /api/v1/clientes/{id}/estado-cuenta` | Acordado |
 | M4 Ubicación | 3 | `http://localhost:8000` (su Docker; sin URL pública) | `POST /api/v1/geocodificaciones` y `GET /api/v1/rutas/estimacion` | Acordado |
 | M5 Despacho | 4 | `http://localhost:3001/api/v1` (puerto de su README y su Dockerfile) | `POST /solicitudes/desde-reserva`; M5 llama a `POST /reservas/{id}/despacho` | Acordado |
-| M7 Tarifas | 6 y 11 | `http://localhost:8000` (Grupo 6, según su README) | `POST /api/v1/tarifas/estimaciones` y `POST /api/v1/cargos-cancelacion` | Faltan los scopes en el Keycloak compartido |
-| M8 Notificaciones | 7 | Pendiente (RabbitMQ) | Eventos en el exchange `urban_mobility_events` | Falta el RabbitMQ al que se publica |
+| M7 Tarifas | 6 y 11 | `http://localhost:8001` (Grupo 6; su README dice 8000, se cambia porque M4 usa el 8000) | `POST /api/v1/tarifas/estimaciones` y `POST /api/v1/cargos-cancelacion` | Acordado (scopes en el PR #7 del repo de Lucas) |
+| M8 Notificaciones | 7 | RabbitMQ (su Docker; sin URL pública) | Eventos en el exchange `movilidad.eventos` | Acordado |
 
 ### M2 Clientes (Grupo 17)
 
@@ -78,23 +81,25 @@ Qué usa M9 de cada módulo, con qué grupo se acordó y qué falta. Se actualiz
   `CONFIRMADA` a menos de 60 minutos del viaje, con método `tarjeta` y `Idempotency-Key` igual al id de la reserva.
   El Grupo 8 (el otro M9) usa la misma regla.
 - Scopes que pide el contrato de M7 para lo que usa M9: `tarifas:read` (estimación) y `pagos:write` (cargo de
-  cancelación). El Grupo 6 los exige en el token. Pendiente: agregarlos al Keycloak compartido como scopes por
-  defecto del client `grupo-09` (PR de Marco en el repo de Lucas).
+  cancelación). El Grupo 6 los exige en el token. Ya están en el Keycloak compartido como scopes por defecto del
+  client `grupo-09` (PR #7 del repo de Lucas).
 - 01/12, Grupo 11 (Francisco): confirmaron la estimación tal cual la usa M9, que la ventana de 60 minutos la define
   M9 y que el método `tarjeta` es correcto (los cargos de cancelación no aceptan efectivo). Confirmaron los scopes
   `tarifas:read` y `pagos:write`; `pagos:read` solo haría falta para consultar pagos, y M9 no consulta pagos.
-- Grupo 6: según su README, la API corre en el puerto 8000 (`M7_URL=http://localhost:8000`). M4 también usa el 8000:
-  si los dos corren en la misma compu, uno se levanta en otro puerto.
+- Grupo 6: según su README, la API corre en el puerto 8000. M4 también usa el 8000, así que en la compu de la demo
+  M7 se levanta en el 8001 (`M7_URL=http://host.docker.internal:8001`).
 
 ### M8 Notificaciones (Grupo 7)
 
-- Vía acordada: RabbitMQ, exchange `urban_mobility_events` (tipo topic).
-- Routing keys confirmadas por M8: `reservation.created`, `reservation.modified`,
-  `reservation.confirmed`, `reservation.reminder`, `reservation.activated`,
-  `reservation.cancelled` y `reservation.expired`.
-- Formatos aceptados por M8: formato canónico (`eventId`, `eventType`, `timestamp`,
-  `version`, `data`) y formato `EventoEntrada` del contrato unificado.
-- Pendiente: confirmar a qué RabbitMQ se conecta M9 para que los eventos le lleguen a M8.
+- Vía acordada: RabbitMQ, exchange `movilidad.eventos` (topic, duradero), según el catálogo común de eventos que
+  propuso el Grupo 7 y que también usan M6 y M7.
+- Routing keys: `reserva.creada`, `reserva.confirmada`, `reserva.modificada`, `reserva.cancelada`,
+  `reserva.recordatorio`, `reserva.activada` y `reserva.vencida`. M8 escucha `reserva.#`.
+- Formato: `EventoEntrada` (eventoId, tipo, origen, ocurridoEn, reservaId, destinatarios, detalle), en camelCase.
+- Contactos: M9 no guarda email ni teléfono; manda `destinatarios = [{ usuarioId: clienteId, rol: CLIENTE }]`.
+- En la demo, M9 publica en el RabbitMQ del Docker de M8 (`DOCKER_RABBITMQ_URL` en el `.env`).
+- `urban_mobility_events` y las routing keys `reservation.*` son del Grupo 10, la otra implementación de M8. M9 se
+  integra con el Grupo 7.
 
 ## Contrato de M9 con el Grupo 8
 
