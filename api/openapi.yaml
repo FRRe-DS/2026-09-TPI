@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: M9 — Reservas de Viajes
-  version: 0.1.0
+  version: 0.2.0
   description: |
     API del módulo M9 (Grupo 9) de la plataforma de movilidad urbana — TPI Desarrollo de Software 2026.
 
@@ -17,15 +17,18 @@ info:
     **Fechas:** `fechaHora` se envía y se devuelve en ISO 8601 con zona u offset (por ejemplo,
     UTC con `Z`). `zonaHoraria` es un identificador IANA (por ejemplo, `America/Argentina/Buenos_Aires`).
 
-    **Integraciones:** M2 (cliente habilitado), M4 (cobertura y distancia), M7 (tarifa) y M5 (despacho)
-    están simulados por ahora dentro del backend.
+    **Integraciones:** M2 (cliente habilitado), M4 (geocodificación, cobertura, distancia y tiempo),
+    M7 (tarifa estimada y cargo de cancelación), M5 (despacho) y M8 (eventos por RabbitMQ). Si un módulo
+    no responde a tiempo, la operación termina con 503 `SERVICIO_NO_DISPONIBLE` y `detalle.modulo` (RNF-13).
+
+    **Autenticación:** todas las rutas de `/reservas` piden un token JWT del Keycloak compartido
+    (realm `ds-2026-realm`). Sin token o con un token inválido: 401 `NO_AUTENTICADO`. Con un rol que
+    no corresponde o una reserva de otro cliente: 403. `GET /health` no pide token.
 servers:
   - url: http://localhost:8089
     description: Servidor local de desarrollo (Grupo 8)
   - url: http://localhost:3000
     description: Servidor local de desarrollo (Grupo 9)
-  - url: https://m9-reservas.onrender.com
-    description: Backend publicado en Render
 security:
   - BearerAuth: []
 
@@ -44,11 +47,14 @@ paths:
     get:
       security: []
       tags: [Salud]
-      summary: Estado del servicio y de la conexión a la base
+      summary: Estado del servicio y de sus dependencias (PostgreSQL, RabbitMQ y Redis)
       operationId: health
       responses:
         '200':
-          description: El servicio responde y la base está conectada
+          description: |
+            El servicio y PostgreSQL responden. El cuerpo informa el estado de PostgreSQL, RabbitMQ y Redis;
+            si RabbitMQ o Redis no responden, el servicio sigue funcionando. El formato del cuerpo depende de
+            cada implementación (el esquema muestra el del Grupo 9).
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -57,7 +63,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
         '503':
-          description: El servicio responde pero no llega a la base de datos
+          description: PostgreSQL no responde. El formato del cuerpo depende de cada implementación.
           content:
             application/json:
               schema:
@@ -78,7 +84,7 @@ paths:
         `CONFLICTO_IDEMPOTENCIA`.
 
         `origen` y `destino` aceptan un objeto con coordenadas (lo que manda el mapa del frontend) o un texto;
-        con texto se usa la geocodificación simulada (reconoce `UTN`, `Aeropuerto` y `Terminal de Ómnibus`).
+        con texto, M4 resuelve las coordenadas (geocodificación).
       parameters:
         - $ref: '#/components/parameters/XRequestId'
       requestBody:
@@ -92,7 +98,7 @@ paths:
                 summary: Desde el mapa del frontend
                 value:
                   claveIdempotencia: 6f1c2b8e-3a4d-4c5e-9f60-7a8b9c0d1e2f
-                  clienteId: cliente_001
+                  clienteId: c1e00000-0000-4000-8000-000000000002
                   origen:
                     direccion: French 414, Resistencia, Chaco
                     latitud: -27.4494
@@ -105,12 +111,12 @@ paths:
                   fechaHora: '2026-10-23T12:00:00.000Z'
                   zonaHoraria: America/Argentina/Buenos_Aires
               conTexto:
-                summary: Con direcciones en texto (geocodificación simulada)
+                summary: Con direcciones en texto (geocodificación de M4)
                 value:
                   claveIdempotencia: 0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d
-                  clienteId: cliente_001
-                  origen: UTN
-                  destino: Aeropuerto
+                  clienteId: c1e00000-0000-4000-8000-000000000002
+                  origen: French 414, Resistencia, Chaco
+                  destino: Terminal de Ómnibus, Resistencia, Chaco
                   tipoVehiculo: MOTO
                   fechaHora: '2026-10-24T15:30:00.000Z'
                   zonaHoraria: America/Argentina/Buenos_Aires
@@ -133,8 +139,8 @@ paths:
         '400':
           description: |
             Datos mal enviados: `CLAVE_IDEMPOTENCIA_INVALIDA`, `DATOS_INCOMPLETOS`, `TIPO_VEHICULO_INVALIDO`,
-            `ZONA_HORARIA_INVALIDA`, `FECHA_INVALIDA`, `DATOS_INVALIDOS`, `COORDENADAS_NO_DISPONIBLES`,
-            `ORIGEN_DESTINO_IGUALES` o `JSON_INVALIDO`
+            `ZONA_HORARIA_INVALIDA`, `FECHA_INVALIDA`, `DATOS_INVALIDOS`, `ORIGEN_DESTINO_IGUALES`,
+            `JSON_INVALIDO` o `SOLICITUD_RECHAZADA_POR_M4` (M4 rechazó la dirección; también puede llegar como 422 o 429)
           content:
             application/json:
               schema:
@@ -151,6 +157,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '422':
           $ref: '#/components/responses/ReglaIncumplida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
         '500':
           $ref: '#/components/responses/ErrorInterno'
     get:
@@ -161,10 +173,10 @@ paths:
         - name: clienteId
           in: query
           required: true
-          description: Identificador del cliente (hasta integrar M1 se usa, por ejemplo, `cliente_001`)
+          description: Identificador del cliente (el `sub` de su token). Un CLIENTE solo puede pedir sus propias reservas.
           schema:
             type: string
-            example: cliente_001
+            example: c1e00000-0000-4000-8000-000000000002
         - $ref: '#/components/parameters/XRequestId'
       responses:
         '200':
@@ -188,6 +200,10 @@ paths:
                 codigo: CLIENTE_ID_REQUERIDO
                 mensaje: Debes indicar el identificador del cliente
                 detalle: null
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
         '500':
           $ref: '#/components/responses/ErrorInterno'
 
@@ -214,6 +230,10 @@ paths:
           $ref: '#/components/responses/IdInvalido'
         '404':
           $ref: '#/components/responses/NoEncontrada'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
         '500':
           $ref: '#/components/responses/ErrorInterno'
     patch:
@@ -251,7 +271,7 @@ paths:
         '400':
           description: |
             Datos mal enviados (`DATOS_INVALIDOS`, por ejemplo un campo que no se puede modificar),
-            `ID_INVALIDO`, `COORDENADAS_NO_DISPONIBLES` u `ORIGEN_DESTINO_IGUALES`
+            `ID_INVALIDO`, `ORIGEN_DESTINO_IGUALES` o `SOLICITUD_RECHAZADA_POR_M4`
           content:
             application/json:
               schema:
@@ -267,6 +287,12 @@ paths:
           $ref: '#/components/responses/NoEditable'
         '422':
           $ref: '#/components/responses/ReglaIncumplida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
         '500':
           $ref: '#/components/responses/ErrorInterno'
 
@@ -313,6 +339,12 @@ paths:
           $ref: '#/components/responses/NoEncontrada'
         '409':
           $ref: '#/components/responses/NoEditable'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
         '500':
           $ref: '#/components/responses/ErrorInterno'
 
@@ -365,6 +397,10 @@ paths:
                 codigo: SERVICIO_NO_DISPONIBLE
                 mensaje: M5 no pudo crear la solicitud de despacho. La reserva sigue CONFIRMADA y se puede reintentar.
                 detalle: null
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
         '500':
           $ref: '#/components/responses/ErrorInterno'
 
@@ -373,14 +409,17 @@ paths:
       - $ref: '#/components/parameters/ReservaId'
     post:
       tags: [Activación]
-      summary: Webhook de notificación de resultado de despacho (desde M5)
+      summary: Resultado del despacho, informado por M5 (RF-9.10, RF-9.11)
       operationId: webhookDespacho
       description: |
-        Callback consumido por M5 (Solicitud y Despacho) para informar el resultado de la asignación.
-        Si resultado es CONFIRMADA, la reserva transiciona a ACTIVADA. Si es VENCIDA, pasa a VENCIDA.
-        En ambos casos se notifica a M8. El endpoint es estrictamente idempotente.
-      security:
-        - BearerAuth: []
+        Lo llama M5 (Solicitud y Despacho) para informar el resultado de la solicitud que M9 le pidió
+        al activar la reserva:
+        - `resultado` = `CONFIRMADA` (M5 asignó un conductor): la reserva queda `ACTIVADA`.
+        - `resultado` = `VENCIDA` (M5 terminó la búsqueda sin conductor): la reserva pasa a `VENCIDA`,
+          queda en el historial con el motivo y se avisa a M8.
+
+        Requiere un token con el rol `SERVICIO`. Es idempotente (RNF-09): un aviso repetido responde 200
+        sin volver a cambiar nada, y avisos simultáneos producen un solo cambio y una sola fila de historial.
       parameters:
         - $ref: '#/components/parameters/XRequestId'
       requestBody:
@@ -391,24 +430,53 @@ paths:
               $ref: '#/components/schemas/DespachoWebhookRequest'
       responses:
         '200':
-          description: Notificación recibida y procesada correctamente (o ignorada si es duplicada).
+          description: |
+            Aviso procesado, o ignorado porque ya se había procesado. M5 solo necesita el código 200;
+            el cuerpo es informativo (por ejemplo, la reserva o un resumen con su estado actual).
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DespachoWebhookResponse'
+                type: object
         '400':
-          $ref: '#/components/responses/IdInvalido'
+          description: Datos mal enviados (`DATOS_INVALIDOS`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                codigo: DATOS_INVALIDOS
+                mensaje: Los datos enviados no son válidos
+                detalle:
+                  - resultado debe ser CONFIRMADA o VENCIDA
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
         '403':
-          description: No posee rol SERVICIO
+          description: El token no tiene el rol `SERVICIO`
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          $ref: '#/components/responses/NoEncontrada'
+          description: La reserva no existe o el identificador no es un UUID (`NO_ENCONTRADA`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            El aviso no se puede aplicar: la reserva está en un estado que no lo admite (por ejemplo,
+            `CANCELADA`), el `solicitud_id` no corresponde a la reserva o se está procesando otro aviso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                codigo: CONFLICTO
+                mensaje: El solicitud_id no corresponde a esta reserva
+                detalle: null
         '500':
           $ref: '#/components/responses/ErrorInterno'
 
@@ -438,6 +506,10 @@ paths:
           $ref: '#/components/responses/IdInvalido'
         '404':
           $ref: '#/components/responses/NoEncontrada'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
         '500':
           $ref: '#/components/responses/ErrorInterno'
 
@@ -470,7 +542,7 @@ components:
       name: X-Actor
       in: header
       required: false
-      description: Quién hace el cambio; queda en el historial. Por defecto `cliente`. Provisorio hasta integrar M1.
+      description: Quién hace el cambio; queda en el historial. Solo se usa con la autenticación apagada (`AUTH_HABILITADA=false`); con autenticación, se toma del token.
       schema:
         type: string
         default: cliente
@@ -478,7 +550,7 @@ components:
       name: X-Rol
       in: header
       required: false
-      description: Rol de quien hace el cambio; queda en el historial. Provisorio hasta integrar M1.
+      description: Rol de quien hace el cambio; queda en el historial. Solo se usa con la autenticación apagada (`AUTH_HABILITADA=false`); con autenticación, se toma del token.
       schema:
         type: string
         enum: [CLIENTE, OPERADOR, SISTEMA]
@@ -526,7 +598,8 @@ components:
       description: |
         No se cumple una regla de negocio (`REGLA_INCUMPLIDA`). `detalle.regla` indica cuál:
         `FECHA_PASADA`, `ANTICIPACION_INSUFICIENTE` (menos de 60 minutos), `ANTICIPACION_EXCEDIDA`
-        (más de 30 días), `CLIENTE_NO_HABILITADO`, `FUERA_DE_COBERTURA` o `LIMITE_MODIFICACION_SUPERADO`.
+        (más de 30 días), `CLIENTE_NO_HABILITADO` (M2 informa la cuenta bloqueada), `CLIENTE_INEXISTENTE`
+        (M2 no conoce al cliente), `FUERA_DE_COBERTURA` o `LIMITE_MODIFICACION_SUPERADO`.
         Los límites se configuran con `ANTICIPACION_MINIMA_MINUTOS` y `ANTICIPACION_MAXIMA_DIAS`.
       content:
         application/json:
@@ -537,6 +610,37 @@ components:
             mensaje: La reserva debe realizarse con al menos 60 minutos de anticipación
             detalle:
               regla: ANTICIPACION_INSUFICIENTE
+    NoAutenticado:
+      description: Falta el token, no es válido o está vencido (`NO_AUTENTICADO`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            codigo: NO_AUTENTICADO
+            mensaje: Se requiere un token Bearer
+            detalle: null
+    SinPermiso:
+      description: El rol del token no permite la operación o la reserva es de otro cliente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            codigo: SIN_PERMISO
+            mensaje: No tenés permiso para realizar esta operación
+            detalle: null
+    ServicioNoDisponible:
+      description: Otro módulo no respondió a tiempo o respondió con error (`SERVICIO_NO_DISPONIBLE`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            codigo: SERVICIO_NO_DISPONIBLE
+            mensaje: M2 no respondió a tiempo
+            detalle:
+              modulo: M2
     ErrorInterno:
       description: Error inesperado (`ERROR_INTERNO`); el detalle queda en el log del servidor
       content:
@@ -595,7 +699,7 @@ components:
           example: Tocar timbre
 
     UbicacionEntrada:
-      description: Un objeto con coordenadas o una dirección en texto (geocodificación simulada)
+      description: Un objeto con coordenadas o una dirección en texto (M4 resuelve las coordenadas)
       oneOf:
         - $ref: '#/components/schemas/Direccion'
         - type: string
@@ -612,7 +716,7 @@ components:
           description: UUID que identifica este pedido de creación. Se usa para no crear dos veces la misma reserva.
         clienteId:
           type: string
-          example: cliente_001
+          example: c1e00000-0000-4000-8000-000000000002
         origen:
           $ref: '#/components/schemas/UbicacionEntrada'
         destino:
@@ -695,7 +799,7 @@ components:
           example: 01a13760-a499-713c-a31b-f3e20258426d
         clienteId:
           type: string
-          example: cliente_001
+          example: c1e00000-0000-4000-8000-000000000002
         origen:
           $ref: '#/components/schemas/Direccion'
         destino:
@@ -765,20 +869,6 @@ components:
           format: date-time
           example: '2026-10-23T11:45:00.000Z'
 
-    DespachoWebhookResponse:
-      type: object
-      properties:
-        mensaje:
-          type: string
-          example: Despacho procesado exitosamente
-        reservaId:
-          type: string
-          format: uuid
-        estadoActual:
-          type: string
-          enum: [ACTIVADA, VENCIDA]
-          example: ACTIVADA
-
     EntradaHistorial:
       type: object
       required: [id, reservaId, tipoCambio, rolActor, fechaCambio]
@@ -833,11 +923,28 @@ components:
           nullable: true
           description: Información extra; puede ser una lista de textos, un objeto (por ejemplo `{ regla }` o `{ estado }`) o null
 
+    EstadoDependencia:
+      type: string
+      enum: [UP, DOWN]
+
+    Dependencias:
+      type: object
+      required: [postgresql, rabbitmq, redis]
+      properties:
+        postgresql:
+          $ref: '#/components/schemas/EstadoDependencia'
+        rabbitmq:
+          $ref: '#/components/schemas/EstadoDependencia'
+        redis:
+          $ref: '#/components/schemas/EstadoDependencia'
+
     Health:
       type: object
+      required: [estado, servicio, baseDeDatos, dependencias, fecha]
       properties:
         estado:
           type: string
+          enum: [OK, DEGRADADO]
           example: OK
         servicio:
           type: string
@@ -845,15 +952,19 @@ components:
         baseDeDatos:
           type: string
           example: conectada
+        dependencias:
+          $ref: '#/components/schemas/Dependencias'
         fecha:
           type: string
           format: date-time
 
     HealthError:
       type: object
+      required: [estado, servicio, baseDeDatos, dependencias, fecha]
       properties:
         estado:
           type: string
+          enum: [ERROR]
           example: ERROR
         servicio:
           type: string
@@ -861,3 +972,8 @@ components:
         baseDeDatos:
           type: string
           example: sin conexión
+        dependencias:
+          $ref: '#/components/schemas/Dependencias'
+        fecha:
+          type: string
+          format: date-time
