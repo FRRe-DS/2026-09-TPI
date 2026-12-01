@@ -211,4 +211,5 @@ describe('POST /reservas/:id/activar cuando M5 falla', () => {
     const [, init] = fetchSimulado.mock.calls[0];
     expect(JSON.parse(init.body)).not.toHaveProperty('tarifa_estimada');
   });
+  
 });

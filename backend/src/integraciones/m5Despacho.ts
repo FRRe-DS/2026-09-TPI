@@ -39,15 +39,33 @@ export async function crearSolicitudDespacho(reserva: Reserva): Promise<{ solici
     return { solicitudId };
   }
 
-  if (status === 400 || status === 422) {
-    throw errores.reglaIncumplida('M5 rechazó la solicitud de despacho', {
+  if (status === 409) {
+    // M5 ya tiene una solicitud para esta reserva con otro cliente u otro trayecto.
+    // Reintentar no lo arregla: los datos no coinciden.
+    throw errores.conflicto('M5 ya tiene una solicitud para esta reserva con otros datos', {
       modulo: 'M5',
       status,
       respuesta: datos,
     });
   }
 
-  // Cualquier otra respuesta (401, 403, 404...) no está definida en el contrato:
+  if (status === 422) {
+    throw errores.reglaIncumplida('M5 rechazó la activación: la cuenta del cliente no está habilitada', {
+      modulo: 'M5',
+      status,
+      respuesta: datos,
+    });
+  }
+
+  if (status === 400) {
+    throw errores.reglaIncumplida('M5 rechazó los datos de la solicitud de despacho', {
+      modulo: 'M5',
+      status,
+      respuesta: datos,
+    });
+  }
+
+  // Cualquier otra respuesta (401, 403, 404...) no es un problema de los datos:
   // se trata como "M5 no disponible", la reserva queda CONFIRMADA y se puede reintentar.
   throw errores.servicioNoDisponible(`M5 respondió con un estado inesperado (${status})`);
 }
