@@ -197,6 +197,7 @@ Las pruebas requieren la configuración del entorno y de los servicios correspon
 | `docs/catalogo-eventos.md` | Eventos e integraciones entre módulos. |
 | `db/` | Esquema y archivos de base de datos. |
 
+| `presentacion-m9/` | Presentación del módulo M9 ([ver en línea](https://m9-presentacion.vercel.app)). |
 ## Control de versiones
 
 El proyecto utiliza Git y GitHub para el control de versiones y el trabajo colaborativo. El código se encuentra en el repositorio del Grupo 9 de la organización FRRe-DS.
