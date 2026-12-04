@@ -312,6 +312,7 @@ GitHub Actions ejecuta tres flujos:
 
 | Archivo | Contenido |
 |---|---|
+| [Documentacion_M9_Grupo9.pdf](docs/Documentacion_M9_Grupo9.pdf) | Informe final del módulo M9. |
 | `docs/decisiones.md` | Justificación de las tecnologías y decisiones (Keycloak compartido, RabbitMQ, Redis, timeouts, performance). |
 | `docs/arquitectura/` | Diagramas de contexto, capas y secuencia. |
 | `docs/catalogo_eventos.md` | Eventos `reserva.*`, transporte y contratos entre módulos. |
